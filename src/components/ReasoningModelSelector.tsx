@@ -57,6 +57,14 @@ type CloudModelOption = {
 
 const OPENROUTER_TAB = "openrouter";
 const OPENROUTER_KEYS_URL = "https://openrouter.ai/keys";
+const OPENCODE_GO_TAB = "opencode-go";
+const OPENCODE_GO_KEYS_URL = "https://opencode.ai/console/go";
+// OpenCode Go is offered for the assistant and chat only, where its tool-calling models fit.
+const OPENCODE_GO_SCOPES: ReadonlySet<InferenceScope> = new Set([
+  "dictationAgent",
+  "dictationAgentVision",
+  "chatIntelligence",
+]);
 
 const CLOUD_PROVIDER_IDS = [
   "openai",
@@ -64,6 +72,7 @@ const CLOUD_PROVIDER_IDS = [
   "gemini",
   "groq",
   OPENROUTER_TAB,
+  OPENCODE_GO_TAB,
   "tinfoil",
   "corti",
   "custom",
@@ -583,6 +592,8 @@ export default function ReasoningModelSelector({
   const setGroqApiKey = useSettingsStore((s) => s.setGroqApiKey);
   const openrouterApiKey = useSettingsStore((s) => s.openrouterApiKey);
   const setOpenrouterApiKey = useSettingsStore((s) => s.setOpenrouterApiKey);
+  const opencodeGoApiKey = useSettingsStore((s) => s.opencodeGoApiKey);
+  const setOpencodeGoApiKey = useSettingsStore((s) => s.setOpencodeGoApiKey);
   const tinfoilApiKey = useSettingsStore((s) => s.tinfoilApiKey);
   const setTinfoilApiKey = useSettingsStore((s) => s.setTinfoilApiKey);
   const cortiApiKey = useSettingsStore((s) => s.cortiApiKey);
@@ -601,19 +612,23 @@ export default function ReasoningModelSelector({
   const cloudProviderTabs = useMemo(
     () =>
       filterByokProviderOptionsByPolicy(
-        CLOUD_PROVIDER_IDS.map((id): ProviderTabItem => ({
+        CLOUD_PROVIDER_IDS.filter(
+          (id) => id !== OPENCODE_GO_TAB || (!!scope && OPENCODE_GO_SCOPES.has(scope))
+        ).map((id): ProviderTabItem => ({
           id,
           name:
             id === "custom"
               ? t("reasoning.custom.providerName")
               : id === OPENROUTER_TAB
                 ? "OpenRouter"
-                : REASONING_PROVIDERS[id as keyof typeof REASONING_PROVIDERS]?.name || id,
+                : id === OPENCODE_GO_TAB
+                  ? "OpenCode Go"
+                  : REASONING_PROVIDERS[id as keyof typeof REASONING_PROVIDERS]?.name || id,
         })),
         "llm",
         policyState
       ),
-    [policyState, t]
+    [policyState, t, scope]
   );
   const cloudProviders = cloudProviderTabs;
   const cloudProviderFallback = reconcileProviderSelection(selectedCloudProvider, cloudProviders);
@@ -754,7 +769,12 @@ export default function ReasoningModelSelector({
 
   const selectedCloudModels = useMemo<CloudModelOption[]>(() => {
     if (displayedCloudProvider === "openai") return openaiModelOptions;
-    if (displayedCloudProvider === "custom" || displayedCloudProvider === OPENROUTER_TAB) return [];
+    if (
+      displayedCloudProvider === "custom" ||
+      displayedCloudProvider === OPENROUTER_TAB ||
+      displayedCloudProvider === OPENCODE_GO_TAB
+    )
+      return [];
 
     const { icon: iconUrl, invertInDark } = getRemoteProviderIcon(displayedCloudProvider);
 
@@ -893,7 +913,25 @@ export default function ReasoningModelSelector({
             <div>
               {/* A model renders as selected only under its committed provider —
                 free-form custom/OpenRouter ids can collide with registry ids. */}
-              {displayedCloudProvider === OPENROUTER_TAB ? (
+              {displayedCloudProvider === OPENCODE_GO_TAB ? (
+                <OpenAICompatiblePanel
+                  key={OPENCODE_GO_TAB}
+                  baseUrl={API_ENDPOINTS.OPENCODE_GO_MODELS_BASE}
+                  setBaseUrl={() => {}}
+                  apiKey={opencodeGoApiKey}
+                  setApiKey={setOpencodeGoApiKey}
+                  model={localReasoningProvider === OPENCODE_GO_TAB ? reasoningModel : ""}
+                  setModel={(m) => {
+                    setLocalReasoningProvider(OPENCODE_GO_TAB);
+                    setReasoningModel(m);
+                  }}
+                  provider="opencode-go"
+                  lockedBaseUrl
+                  apiKeyRequired
+                  getKeyUrl={OPENCODE_GO_KEYS_URL}
+                  modelNeeds={modelNeeds}
+                />
+              ) : displayedCloudProvider === OPENROUTER_TAB ? (
                 <OpenAICompatiblePanel
                   key={OPENROUTER_TAB}
                   baseUrl={API_ENDPOINTS.OPENROUTER_BASE}

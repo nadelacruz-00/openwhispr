@@ -116,6 +116,7 @@ export interface ApiKeySettings {
   mistralApiKey: string;
   sarvamApiKey: string;
   openrouterApiKey: string;
+  opencodeGoApiKey: string;
   cortiClientId: string;
   cortiClientSecret: string;
   cortiApiKey: string;

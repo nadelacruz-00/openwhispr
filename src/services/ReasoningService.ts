@@ -111,6 +111,7 @@ const BYOK_STREAM_PROVIDERS = [
   "tinfoil",
   "custom",
   "openrouter",
+  "opencode-go",
   "corti",
 ] as const;
 
@@ -345,7 +346,15 @@ class ReasoningService extends BaseReasoningService {
 
   private async getApiKey(
     provider:
-      "openai" | "anthropic" | "gemini" | "groq" | "tinfoil" | "custom" | "openrouter" | "corti"
+      | "openai"
+      | "anthropic"
+      | "gemini"
+      | "groq"
+      | "tinfoil"
+      | "custom"
+      | "openrouter"
+      | "opencode-go"
+      | "corti"
   ): Promise<string> {
     if (provider === "custom") {
       await waitForSecretPublication("cleanupCustomApiKey");
@@ -367,7 +376,9 @@ class ReasoningService extends BaseReasoningService {
       return trimmedKey;
     }
 
-    await waitForSecretPublication(`${provider}ApiKey`);
+    await waitForSecretPublication(
+      provider === "opencode-go" ? "opencodeGoApiKey" : `${provider}ApiKey`
+    );
     let apiKey: string | undefined;
     try {
       const keyGetters = {
@@ -376,6 +387,7 @@ class ReasoningService extends BaseReasoningService {
         gemini: () => window.electronAPI.getGeminiKey(),
         groq: () => window.electronAPI.getGroqKey(),
         openrouter: () => window.electronAPI.getOpenrouterKey(),
+        "opencode-go": () => window.electronAPI.getOpencodeGoKey?.(),
         tinfoil: () => window.electronAPI.getTinfoilKey?.(),
         corti: () => window.electronAPI.getCortiKey?.(),
       };
@@ -424,9 +436,11 @@ class ReasoningService extends BaseReasoningService {
     const baseURL =
       providerKey === "openrouter"
         ? API_ENDPOINTS.OPENROUTER_BASE
-        : providerKey === "custom"
-          ? resolveConfiguredOpenAIBase(providerKey, config.baseUrl)
-          : undefined;
+        : providerKey === "opencode-go"
+          ? API_ENDPOINTS.OPENCODE_GO_BASE
+          : providerKey === "custom"
+            ? resolveConfiguredOpenAIBase(providerKey, config.baseUrl)
+            : undefined;
     return { apiKey, baseURL };
   }
 

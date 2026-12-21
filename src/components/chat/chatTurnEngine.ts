@@ -735,6 +735,7 @@ export function createChatTurnEngine(
           "gemini",
           "tinfoil",
           "openrouter",
+          "opencode-go",
           "corti",
         ].includes(llmConfig.provider);
       // The catalog's supportsTools decides; the size guess covers models without it.

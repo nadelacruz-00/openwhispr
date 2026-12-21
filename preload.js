@@ -13,6 +13,7 @@ const BYOK_KEY_BRIDGES = [
   { base: "mistral", get: "getMistralKey", save: "saveMistralKey" },
   { base: "sarvam", get: "getSarvamKey", save: "saveSarvamKey" },
   { base: "openrouter", get: "getOpenrouterKey", save: "saveOpenrouterKey" },
+  { base: "opencode-go", get: "getOpencodeGoKey", save: "saveOpencodeGoKey" },
   { base: "tinfoil", get: "getTinfoilKey", save: "saveTinfoilKey" },
   { base: "corti", get: "getCortiKey", save: "saveCortiKey" },
   { base: "deepgram", get: "getDeepgramKey", save: "saveDeepgramKey" },

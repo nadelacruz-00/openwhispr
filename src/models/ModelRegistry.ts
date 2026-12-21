@@ -299,6 +299,7 @@ export function isProviderValidForMode(provider: string, mode: InferenceMode): b
       return (
         provider === "custom" ||
         provider === "openrouter" ||
+        provider === "opencode-go" ||
         modelRegistry.getCloudProviders().some((p) => p.id === provider)
       );
     case "local":
@@ -382,6 +383,7 @@ export function getReasoningModelLabel(modelId: string): string {
 
 const NON_REGISTRY_PROVIDER_NAMES: Record<string, string> = {
   openrouter: "OpenRouter",
+  "opencode-go": "OpenCode Go",
   custom: "Custom",
 };
 

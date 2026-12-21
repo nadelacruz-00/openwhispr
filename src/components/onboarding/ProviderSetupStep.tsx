@@ -21,7 +21,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from "../ui/select";
 import { useConnectionAutoCheck } from "../../hooks/useConnectionAutoCheck";
 import { isWindowSwitchBlur } from "../../hooks/useFocusHold";
 import { useSettingsStore } from "../../stores/settingsStore";
-import { normalizeBaseUrl } from "../../config/constants";
+import { API_ENDPOINTS, normalizeBaseUrl } from "../../config/constants";
+import {
+  OPENCODE_GO_DEFAULT_MODEL,
+  OPENCODE_GO_FALLBACK_MODELS,
+  fetchOpenCodeGoModels,
+  type OpenCodeGoModelOption,
+} from "../../utils/openCodeGoModels";
 import { withHttpsScheme } from "../../utils/urlUtils";
 import { isByokTranscriptionModelAllowed } from "../../services/managedTranscription";
 import { useByokTranscriptionModelAllowed, usePolicySnapshot } from "../../hooks/usePolicy";
@@ -187,6 +193,8 @@ function providerCredential(provider: string, store: ReturnType<typeof useSettin
       return { value: store.mistralApiKey, set: store.setMistralApiKey };
     case "openrouter":
       return { value: store.openrouterApiKey, set: store.setOpenrouterApiKey };
+    case "opencode-go":
+      return { value: store.opencodeGoApiKey, set: store.setOpencodeGoApiKey };
     case "tinfoil":
       return { value: store.tinfoilApiKey, set: store.setTinfoilApiKey };
     case "corti":
@@ -254,11 +262,33 @@ export function ByokProviderStep({
   const selfHostedAllowed =
     isModeAllowedByPolicy(policy, scope, "self-hosted") &&
     isProviderAllowedByPolicy(policy, scope, "custom");
+  // OpenCode Go has no catalog entry: its models come from its live list.
+  const [openCodeGoModels, setOpenCodeGoModels] = useState<OpenCodeGoModelOption[]>(
+    OPENCODE_GO_FALLBACK_MODELS
+  );
+  useEffect(() => {
+    if (!assistant) return;
+    const controller = new AbortController();
+    fetchOpenCodeGoModels(API_ENDPOINTS.OPENCODE_GO_MODELS_BASE, controller.signal)
+      .then((models) => {
+        if (models.length > 0) setOpenCodeGoModels(models);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [assistant]);
   const providers = useMemo(
     () =>
       filterByokProviderOptionsByPolicy<HostedProvider>(
         assistant
-          ? modelRegistry.getCloudProviders()
+          ? [
+              ...modelRegistry.getCloudProviders(),
+              {
+                id: "opencode-go",
+                name: "OpenCode Go",
+                defaultModel: OPENCODE_GO_DEFAULT_MODEL,
+                models: openCodeGoModels,
+              },
+            ]
           : getDictationTranscriptionProviders().map((provider) => ({
               ...provider,
               models: provider.models.filter((model) => modelAllowed(provider.id, model.id)),
@@ -267,7 +297,7 @@ export function ByokProviderStep({
         policy
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the catalog changes in place; its version is the signal
-    [assistant, modelAllowed, policy, scope, registryVersion]
+    [assistant, modelAllowed, policy, scope, registryVersion, openCodeGoModels]
   );
   // The session's draft wins; without one (onboarding was restarted, or an older build
   // left it blank) the step reopens on what the user already saved. The draft never

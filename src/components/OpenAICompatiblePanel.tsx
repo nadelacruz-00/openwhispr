@@ -22,6 +22,7 @@ import { useConnectionAutoCheck } from "../hooks/useConnectionAutoCheck";
 import { useCredentialDraft } from "../hooks/useCredentialDraft";
 import { useTypingPause } from "../hooks/useTypingPause";
 import { offersOpenRouterModel, openRouterModelList } from "../utils/openRouterModels";
+import { offersOpenCodeGoModel } from "../utils/openCodeGoModels";
 import type { ModelCapability } from "../config/inferenceScopes";
 
 interface ModelOption {
@@ -49,8 +50,8 @@ interface OpenAICompatiblePanelProps {
   // Providers whose /models is public but whose inference needs a key.
   apiKeyRequired?: boolean;
   getKeyUrl?: string;
-  // The connection the panel checks: the user's own server, or OpenRouter.
-  provider?: "custom" | "openrouter";
+  // The connection the panel checks: the user's own server, OpenRouter or OpenCode Go.
+  provider?: "custom" | "openrouter" | "opencode-go";
   // What the scope's requests need; OpenRouter's list leaves out models without it.
   modelNeeds?: readonly ModelCapability[];
 }
@@ -127,7 +128,9 @@ export default function OpenAICompatiblePanel({
   const editing = useFocusHold();
   // An address with no http:// or https:// is left to the model list, which says so.
   const checkReady =
-    provider === "openrouter" ? Boolean(apiKey.trim()) : normalizedBase.includes("://");
+    provider === "openrouter" || provider === "opencode-go"
+      ? Boolean(apiKey.trim())
+      : normalizedBase.includes("://");
   // The address applies when its field is left, so it is never half-typed here.
   const delayMs = useTypingPause({
     typed: apiKey,
@@ -149,9 +152,9 @@ export default function OpenAICompatiblePanel({
     followKeyDraft({
       phase: check.phase,
       checked: { apiKey },
-      // Someone's own server may refuse a key for other reasons, so only OpenRouter's refusal
-      // holds a key back.
-      refused: refused && provider === "openrouter",
+      // Someone's own server may refuse a key for other reasons, so only a hosted gateway's
+      // refusal holds a key back.
+      refused: refused && (provider === "openrouter" || provider === "opencode-go"),
     });
   }, [check.phase, apiKey, refused, provider, followKeyDraft]);
 
@@ -242,13 +245,22 @@ export default function OpenAICompatiblePanel({
               const ownedBy = typeof item?.owned_by === "string" ? item.owned_by : undefined;
               const description =
                 typeof item?.description === "string" ? item.description : undefined;
+              // OpenCode Go names each model ("Kimi K3"); its id is a slug.
+              const label =
+                provider === "opencode-go" && typeof item?.name === "string" && item.name
+                  ? item.name
+                  : value;
               return {
                 value,
-                label: value,
+                label,
                 description,
                 ownedBy,
                 eligibleForScope:
-                  provider !== "openrouter" || offersOpenRouterModel(item, modelNeeds),
+                  provider === "openrouter"
+                    ? offersOpenRouterModel(item, modelNeeds)
+                    : provider === "opencode-go"
+                      ? offersOpenCodeGoModel(item)
+                      : true,
               };
             })
             .filter(

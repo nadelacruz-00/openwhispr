@@ -22,6 +22,7 @@ import vertexIcon from "@/assets/icons/providers/vertex.svg";
 import xaiIcon from "@/assets/icons/providers/xai.svg";
 import cortiIcon from "@/assets/icons/providers/corti.svg";
 import openrouterIcon from "@/assets/icons/providers/openrouter.svg";
+import opencodeIcon from "@/assets/icons/providers/opencode.svg";
 import tinfoilIcon from "@/assets/icons/providers/tinfoil.svg";
 import deepgramIcon from "@/assets/icons/providers/deepgram.svg";
 import assemblyaiIcon from "@/assets/icons/providers/assemblyai.svg";
@@ -54,6 +55,7 @@ export const PROVIDER_ICONS: Record<string, string> = {
   xai: xaiIcon,
   corti: cortiIcon,
   openrouter: openrouterIcon,
+  "opencode-go": opencodeIcon,
   tinfoil: tinfoilIcon,
   deepgram: deepgramIcon,
   assemblyai: assemblyaiIcon,
@@ -74,6 +76,7 @@ export const MONOCHROME_PROVIDERS = [
   "xai",
   "corti",
   "openrouter",
+  "opencode-go",
   "tinfoil",
   "assemblyai",
   "elevenlabs",

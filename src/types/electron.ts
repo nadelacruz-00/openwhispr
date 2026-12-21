@@ -3396,6 +3396,8 @@ declare global {
       saveGroqKey: (key: string) => Promise<SecretSaveResult>;
       getOpenrouterKey: () => Promise<string | null>;
       saveOpenrouterKey: (key: string) => Promise<SecretSaveResult>;
+      getOpencodeGoKey: () => Promise<string | null>;
+      saveOpencodeGoKey: (key: string) => Promise<SecretSaveResult>;
 
       // xAI API key management
       getXaiKey?: () => Promise<string | null>;

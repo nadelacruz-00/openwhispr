@@ -175,6 +175,7 @@ export const openaiProvider: InferenceProvider = {
     const resolvedProvider = config.provider || getSettings().cleanupProvider || "";
     const isCustomProvider = resolvedProvider === "custom";
     const isOpenRouter = resolvedProvider === "openrouter";
+    const isOpenCodeGo = resolvedProvider === "opencode-go";
 
     logger.logReasoning("OPENAI_START", {
       model,
@@ -187,7 +188,15 @@ export const openaiProvider: InferenceProvider = {
     const apiKey =
       overrideKey ||
       (canFallBackToSharedKey
-        ? await ctx.getApiKey(isCustomProvider ? "custom" : isOpenRouter ? "openrouter" : "openai")
+        ? await ctx.getApiKey(
+            isCustomProvider
+              ? "custom"
+              : isOpenRouter
+                ? "openrouter"
+                : isOpenCodeGo
+                  ? "opencode-go"
+                  : "openai"
+          )
         : "");
 
     logger.logReasoning("OPENAI_API_KEY", {
@@ -224,10 +233,12 @@ export const openaiProvider: InferenceProvider = {
 
     const openAiBase = isOpenRouter
       ? API_ENDPOINTS.OPENROUTER_BASE
-      : resolveConfiguredOpenAIBase(resolvedProvider, config.baseUrl);
+      : isOpenCodeGo
+        ? API_ENDPOINTS.OPENCODE_GO_BASE
+        : resolveConfiguredOpenAIBase(resolvedProvider, config.baseUrl);
     const dialect = detectEndpointDialect(openAiBase);
     // These endpoints speak Chat Completions only — no /responses probe needed.
-    const chatOnly = isOpenRouter || !!dialect || isGeminiOpenAIBase(openAiBase);
+    const chatOnly = isOpenRouter || isOpenCodeGo || !!dialect || isGeminiOpenAIBase(openAiBase);
     const endpointCandidates: Array<{ url: string; type: "responses" | "chat"; base: string }> = [];
     for (const base of getCustomBaseCandidates(resolvedProvider, config.baseUrl, openAiBase)) {
       if (chatOnly) {
@@ -247,7 +258,7 @@ export const openaiProvider: InferenceProvider = {
     const isCustomEndpoint = openAiBase !== API_ENDPOINTS.OPENAI_BASE;
     // Only the user's own endpoint is self-hosted; isCustomEndpoint also covers OpenRouter.
     const errorContext = {
-      provider: isOpenRouter ? "OpenRouter" : "OpenAI",
+      provider: isOpenRouter ? "OpenRouter" : isOpenCodeGo ? "OpenCode Go" : "OpenAI",
       selfHosted: isCustomProvider,
       model,
       surface: "llm",

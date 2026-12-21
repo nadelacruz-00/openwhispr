@@ -75,6 +75,7 @@ import {
 import { getCloudModelProviders } from "../models/cloudModelCatalog";
 import { pickDefaultModelId } from "../models/providerDefaultModel";
 import { OPENROUTER_DEFAULT_MODEL } from "../utils/openRouterModels";
+import { OPENCODE_GO_DEFAULT_MODEL } from "../utils/openCodeGoModels";
 // Both are leaves: tinfoilModelCache imports only a type from ModelRegistry and
 // the switch store only zustand and a type, so neither reopens the ModelRegistry
 // cycle.
@@ -160,6 +161,7 @@ export const TRANSCRIPTION_POLICY_PROVIDER_IDS = [
 export const LLM_POLICY_PROVIDER_IDS = [
   ...modelRegistryData.cloudProviders.map((provider) => provider.id),
   "openrouter",
+  "opencode-go",
   "custom",
 ] as const;
 
@@ -267,7 +269,8 @@ export function reasoningModelBelongsToProvider(providerId: string, modelId: str
   if (!modelId) return false;
   // Custom and OpenRouter ids are free-form; any remembered id is valid.
   // Tinfoil's separate live overlay is shared with the picker and policy defaults.
-  if (providerId === "custom" || providerId === "openrouter") return true;
+  if (providerId === "custom" || providerId === "openrouter" || providerId === "opencode-go")
+    return true;
   return (
     getCloudModelProviders()
       .find((provider) => provider.id === providerId)
@@ -277,6 +280,7 @@ export function reasoningModelBelongsToProvider(providerId: string, modelId: str
 
 function defaultLlmModel(mode: InferenceMode, providerId: string, bedrockRegion: string): string {
   if (providerId === "openrouter") return OPENROUTER_DEFAULT_MODEL;
+  if (providerId === "opencode-go") return OPENCODE_GO_DEFAULT_MODEL;
   const providers =
     mode === "local"
       ? modelRegistryData.localProviders
@@ -1607,6 +1611,7 @@ export interface SettingsState
   setMistralApiKey: (key: string) => void;
   setSarvamApiKey: (key: string) => void;
   setOpenrouterApiKey: (key: string) => void;
+  setOpencodeGoApiKey: (key: string) => void;
   setCortiClientId: (key: string) => void;
   setCortiClientSecret: (key: string) => void;
   setCortiApiKey: (key: string) => void;
@@ -1895,6 +1900,7 @@ const SECRET_IPC_SAVERS = {
   mistral: "saveMistralKey",
   sarvam: "saveSarvamKey",
   openrouter: "saveOpenrouterKey",
+  opencodeGo: "saveOpencodeGoKey",
   cortiClientId: "saveCortiClientId",
   cortiClientSecret: "saveCortiClientSecret",
   cortiApiKey: "saveCortiKey",
@@ -2114,6 +2120,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   mistralApiKey: "",
   sarvamApiKey: "",
   openrouterApiKey: "",
+  opencodeGoApiKey: "",
   cortiClientId: "",
   cortiClientSecret: "",
   cortiApiKey: "",
@@ -2844,6 +2851,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   setSarvamApiKey: createSecretSetter("sarvamApiKey", "sarvam"),
   setMistralApiKey: createSecretSetter("mistralApiKey", "mistral"),
   setOpenrouterApiKey: createSecretSetter("openrouterApiKey", "openrouter"),
+  setOpencodeGoApiKey: createSecretSetter("opencodeGoApiKey", "opencodeGo"),
   setCortiClientId: createSecretSetter("cortiClientId", "cortiClientId"),
   setCortiClientSecret: createSecretSetter("cortiClientSecret", "cortiClientSecret"),
   setCortiApiKey: createSecretSetter("cortiApiKey", "cortiApiKey"),
@@ -3454,6 +3462,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     if (keys.mistralApiKey !== undefined) s.setMistralApiKey(keys.mistralApiKey);
     if (keys.sarvamApiKey !== undefined) s.setSarvamApiKey(keys.sarvamApiKey);
     if (keys.openrouterApiKey !== undefined) s.setOpenrouterApiKey(keys.openrouterApiKey);
+    if (keys.opencodeGoApiKey !== undefined) s.setOpencodeGoApiKey(keys.opencodeGoApiKey);
     if (keys.cortiClientId !== undefined) s.setCortiClientId(keys.cortiClientId);
     if (keys.cortiClientSecret !== undefined) s.setCortiClientSecret(keys.cortiClientSecret);
     if (keys.cortiApiKey !== undefined) s.setCortiApiKey(keys.cortiApiKey);
@@ -4902,6 +4911,7 @@ export async function initializeSettings(): Promise<void> {
         zoomScribe,
         elevenlabs,
         cohere,
+        opencodeGo,
       ] = await Promise.all([
         window.electronAPI.getOpenAIKey?.(),
         window.electronAPI.getAnthropicKey?.(),
@@ -4933,6 +4943,7 @@ export async function initializeSettings(): Promise<void> {
         window.electronAPI.getZoomScribeKey?.(),
         window.electronAPI.getElevenlabsKey?.(),
         window.electronAPI.getCohereKey?.(),
+        window.electronAPI.getOpencodeGoKey?.(),
       ]);
 
       const unmigratedKeys = new Set<string>();
@@ -4946,6 +4957,7 @@ export async function initializeSettings(): Promise<void> {
         mistralApiKey: mistral || "",
         sarvamApiKey: sarvam || "",
         openrouterApiKey: openrouter || "",
+        opencodeGoApiKey: opencodeGo || "",
         cortiClientId: cortiClientId || "",
         cortiClientSecret: cortiClientSecret || "",
         cortiApiKey: cortiApiKey || "",

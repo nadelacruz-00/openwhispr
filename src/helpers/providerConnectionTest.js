@@ -16,6 +16,8 @@ const ENDPOINTS = {
   // OpenRouter's model list is public, so it cannot vouch for a key. The key route
   // describes the key that calls it.
   openrouter: "https://openrouter.ai/api/v1/key",
+  // Answers without a key, but refuses a wrong one (401), so it checks the key and the model.
+  "opencode-go": "https://opencode.ai/inference/go/v1/models",
   corti: "https://ai.eu.corti.app/v1/models",
   // Public too, so it vouches only for the model; testTinfoilKey checks the key.
   tinfoil: "https://inference.tinfoil.sh/v1/models",

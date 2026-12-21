@@ -79,6 +79,14 @@ async function createAIModel(
         baseURL,
         headers: openCodeSessionHeaders(baseURL),
       }).chat(model);
+    case "opencode-go":
+      // OpenCode Go's gateway takes every Go text model over Chat Completions and
+      // refuses a request without a session id (x-opencode-session).
+      return createOpenAI({
+        apiKey,
+        baseURL: API_ENDPOINTS.OPENCODE_GO_BASE,
+        headers: openCodeSessionHeaders(API_ENDPOINTS.OPENCODE_GO_BASE),
+      }).chat(model);
     case "openrouter": {
       const reasoning = opts?.disableThinking
         ? { enabled: false }

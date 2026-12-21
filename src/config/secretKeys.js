@@ -58,6 +58,13 @@ const BYOK_API_KEYS = [
     storeKey: "openrouterApiKey",
   },
   {
+    base: "opencode-go",
+    env: "OPENCODE_GO_API_KEY",
+    get: "getOpencodeGoKey",
+    save: "saveOpencodeGoKey",
+    storeKey: "opencodeGoApiKey",
+  },
+  {
     base: "tinfoil",
     env: "TINFOIL_API_KEY",
     get: "getTinfoilKey",
