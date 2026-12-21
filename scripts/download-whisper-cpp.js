@@ -46,6 +46,26 @@ const BINARIES = {
     binaryName: "whisper-server-linux-x64-cpu",
     outputName: "whisper-server-linux-x64",
   },
+  // No prebuilt arm64 Linux asset: built from the same tag of the fork, CPU only,
+  // statically linked so no ggml library lands beside the other sidecars. GGML_NATIVE
+  // tunes it for the building CPU, so the binary is for that machine and its kind.
+  "linux-arm64": {
+    outputName: "whisper-server-linux-arm64",
+    sourceBuild: {
+      name: "whisper.cpp",
+      repo: WHISPER_CPP_REPO,
+      tag: WHISPER_CPP_TAG,
+      cmakeArgs: [
+        "-DBUILD_SHARED_LIBS=OFF",
+        "-DGGML_NATIVE=ON",
+        "-DWHISPER_BUILD_TESTS=OFF",
+        "-DWHISPER_BUILD_EXAMPLES=ON",
+        "-DWHISPER_BUILD_SERVER=ON",
+        "-DWHISPER_SDL2=OFF",
+      ],
+      target: "whisper-server",
+    },
+  },
 };
 
 const BIN_DIR = path.join(__dirname, "..", "resources", "bin");
@@ -100,6 +120,9 @@ async function downloadBinary(platformArch, config, getReleaseFn, isForce = fals
     return true;
   }
   if (isForce && fs.existsSync(installMarkerPath)) fs.unlinkSync(installMarkerPath);
+
+  if (config.sourceBuild)
+    return buildFromSource(platformArch, config, outputPath, installMarkerPath);
 
   const release = typeof getReleaseFn === "function" ? await getReleaseFn() : getReleaseFn;
   if (!release) {
@@ -163,6 +186,31 @@ async function downloadBinary(platformArch, config, getReleaseFn, isForce = fals
   } catch (error) {
     console.error(`  [server] ${platformArch}: Failed - ${error.message}`);
     if (fs.existsSync(zipPath)) fs.unlinkSync(zipPath);
+    return false;
+  }
+}
+
+function buildFromSource(platformArch, config, outputPath, installMarkerPath) {
+  if (`${process.platform}-${process.arch}` !== platformArch) {
+    console.error(`  [server] ${platformArch}: Built from source only on a ${platformArch} host`);
+    return false;
+  }
+  try {
+    const { buildCmakeProject } = require("./lib/cmake-source-build");
+    const { target, ...project } = config.sourceBuild;
+    const buildDir = buildCmakeProject({ ...project, targets: [target] });
+    const built = findBinaryInDir(path.join(buildDir, "bin"), target);
+    if (!built) throw new Error(`${target} not found in ${buildDir}`);
+    fs.copyFileSync(built, outputPath);
+    setExecutable(outputPath);
+    fs.writeFileSync(
+      installMarkerPath,
+      JSON.stringify({ version: WHISPER_CPP_TAG, libraries: [] })
+    );
+    console.log(`  [server] ${platformArch}: Built ${config.outputName} from source`);
+    return true;
+  } catch (error) {
+    console.error(`  [server] ${platformArch}: Source build failed - ${error.message}`);
     return false;
   }
 }

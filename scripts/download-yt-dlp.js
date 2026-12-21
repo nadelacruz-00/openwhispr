@@ -31,6 +31,11 @@ const BINARIES = {
     outputName: "yt-dlp-linux-x64",
     sha256: "6bbb3d314cde4febe36e5fa1d55462e29c974f63444e707871834f6d8cc210ae",
   },
+  "linux-arm64": {
+    assetName: "yt-dlp_linux_aarch64",
+    outputName: "yt-dlp-linux-arm64",
+    sha256: "b6ce97646773070d7a7ffd6bbbdcaecb47c48483909c54c915bf08a7a9b5e0b1",
+  },
 };
 
 const BIN_DIR = path.join(__dirname, "..", "resources", "bin");

@@ -93,6 +93,27 @@ async function main() {
     : TARGETS.filter((t) => t.platform === args.targetPlatform && t.arch === args.targetArch);
 
   if (selected.length === 0) {
+    // No prebuilt release for this target (Linux arm64): build it here when the host
+    // is that target. A failed build leaves meetings on the JS echo leak detector.
+    const isHostTarget =
+      args.targetPlatform === process.platform && args.targetArch === process.arch;
+    if (isHostTarget && args.targetPlatform === "linux") {
+      const binary = path.join(BIN_DIR, `meeting-aec-helper-linux-${args.targetArch}`);
+      if (fs.existsSync(binary) && !args.isForce) {
+        console.log(`[meeting-aec-helper] ${path.basename(binary)} already exists`);
+        return;
+      }
+      console.log("[meeting-aec-helper] No prebuilt binary for this target, building from source");
+      const result = require("child_process").spawnSync(
+        process.execPath,
+        [path.join(__dirname, "build-meeting-aec-helper.js"), "--arch", args.targetArch],
+        { stdio: "inherit" }
+      );
+      if (result.status !== 0) {
+        console.log("[meeting-aec-helper] Meeting AEC will fall back to JS echo leak detector");
+      }
+      return;
+    }
     console.log(
       `[meeting-aec-helper] No target for ${args.targetPlatform}-${args.targetArch}, skipping`
     );

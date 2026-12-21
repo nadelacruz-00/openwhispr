@@ -49,6 +49,13 @@ const BINARIES = {
     outputName: "llama-server-linux-x64-cpu",
     libPattern: "*.so*",
   },
+  "linux-arm64-cpu": {
+    platformArch: "linux-arm64",
+    assetPattern: /^llama-.*-bin-ubuntu-arm64\.tar\.gz$/,
+    binaryPath: "build/bin/llama-server",
+    outputName: "llama-server-linux-arm64-cpu",
+    libPattern: "*.so*",
+  },
 };
 
 const BIN_DIR = path.join(__dirname, "..", "resources", "bin");

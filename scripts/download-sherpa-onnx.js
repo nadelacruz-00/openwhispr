@@ -90,6 +90,40 @@ const BINARIES = {
     diarizeOutputName: "sherpa-onnx-diarize-linux-x64",
     libPattern: "*.so*",
   },
+  // No -no-tts archive is published for aarch64, and the -cpu archive is a TTS build
+  // (espeak-ng compiled into its core). This target is built from the tagged source
+  // with TTS off, using upstream's aarch64 shared-build flags, so no build of it can
+  // carry espeak-ng. archiveName only names the build in the install marker.
+  "linux-arm64": {
+    archiveName: `sherpa-onnx-v${SHERPA_ONNX_VERSION}-linux-arm64-source-no-tts`,
+    sourceBuild: {
+      name: "sherpa-onnx",
+      repo: "k2-fsa/sherpa-onnx",
+      tag: `v${SHERPA_ONNX_VERSION}`,
+      cmakeArgs: [
+        "-DSHERPA_ONNX_ENABLE_TTS=OFF",
+        "-DBUILD_SHARED_LIBS=ON",
+        "-DSHERPA_ONNX_ENABLE_GPU=OFF",
+        "-DSHERPA_ONNX_ENABLE_PYTHON=OFF",
+        "-DSHERPA_ONNX_ENABLE_TESTS=OFF",
+        "-DSHERPA_ONNX_ENABLE_CHECK=OFF",
+        "-DSHERPA_ONNX_ENABLE_PORTAUDIO=OFF",
+        "-DSHERPA_ONNX_ENABLE_WEBSOCKET=ON",
+        "-DSHERPA_ONNX_ENABLE_BINARY=ON",
+        "-DSHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION=ON",
+        // The executables find libonnxruntime beside them, as the release builds do.
+        "-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON",
+        "-DCMAKE_INSTALL_RPATH=$ORIGIN",
+      ],
+    },
+    binaryPath: "sherpa-onnx-offline-websocket-server",
+    outputName: "sherpa-onnx-ws-linux-arm64",
+    onlineBinaryPath: "sherpa-onnx-online-websocket-server",
+    onlineOutputName: "sherpa-onnx-online-ws-linux-arm64",
+    diarizeBinaryPath: "sherpa-onnx-offline-speaker-diarization",
+    diarizeOutputName: "sherpa-onnx-diarize-linux-arm64",
+    libPattern: "*.so*",
+  },
 };
 
 const BIN_DIR = path.join(__dirname, "..", "resources", "bin");
@@ -231,6 +265,36 @@ async function extractTarBz2(archivePath, destDir, { platform = process.platform
   });
 }
 
+// Builds the three executables from source and stages them, with ONNX Runtime, in
+// extractDir as an archive would lay them out, so the install below is shared.
+function stageSourceBuild(config, extractDir) {
+  if (`${process.platform}-${process.arch}` !== "linux-arm64") {
+    throw new Error("the linux-arm64 sherpa-onnx build must run on a linux-arm64 host");
+  }
+  const { buildCmakeProject } = require("./lib/cmake-source-build");
+  const binaries = [config.binaryPath, config.onlineBinaryPath, config.diarizeBinaryPath];
+  const buildDir = buildCmakeProject({ ...config.sourceBuild, targets: binaries });
+
+  const stagedBin = path.join(extractDir, "bin");
+  const stagedLib = path.join(extractDir, "lib");
+  fs.mkdirSync(stagedBin, { recursive: true });
+  fs.mkdirSync(stagedLib, { recursive: true });
+  for (const binary of binaries) {
+    fs.copyFileSync(path.join(buildDir, "bin", binary), path.join(stagedBin, binary));
+  }
+  const seen = new Set();
+  for (const libPath of findLibrariesInDir(buildDir, config.libPattern, {
+    ignoreReadErrors: true,
+  })) {
+    const libName = path.basename(libPath);
+    if (!SHIPPED_LIBRARY_PATTERN.test(libName) || seen.has(libName)) continue;
+    seen.add(libName);
+    // Resolve symlinks so the staged copy is the library itself.
+    fs.copyFileSync(fs.realpathSync(libPath), path.join(stagedLib, libName));
+  }
+  if (seen.size === 0) throw new Error("ONNX Runtime not found in the sherpa-onnx build");
+}
+
 function copyBinary(extractDir, binaryName, outputPath, platformArch) {
   const foundPath = findBinaryInDir(extractDir, binaryName);
 
@@ -352,17 +416,20 @@ async function downloadBinary(platformArch, config, isForce = false) {
   // Retain cleanup ownership across retries without certifying a partially repaired install.
   fs.writeFileSync(installMarkerPath, JSON.stringify({ libraries: previousLibraries }));
 
-  const url = getDownloadUrl(config.archiveName);
-  console.log(`  ${platformArch}: Downloading from ${url}`);
-
   const archivePath = path.join(BIN_DIR, config.archiveName);
   const extractDir = path.join(BIN_DIR, `temp-sherpa-${platformArch}`);
 
   try {
-    await downloadFile(url, archivePath);
+    if (config.sourceBuild) {
+      stageSourceBuild(config, extractDir);
+    } else {
+      const url = getDownloadUrl(config.archiveName);
+      console.log(`  ${platformArch}: Downloading from ${url}`);
+      await downloadFile(url, archivePath);
 
-    fs.mkdirSync(extractDir, { recursive: true });
-    await extractTarBz2(archivePath, extractDir);
+      fs.mkdirSync(extractDir, { recursive: true });
+      await extractTarBz2(archivePath, extractDir);
+    }
 
     for (const [binaryName, destPath] of [
       [config.binaryPath, outputPath],

@@ -240,7 +240,16 @@ test("a marker from a different archive of the same version is not a complete in
 
 test("every platform downloads the TTS-free sherpa-onnx archive", () => {
   for (const [platformArch, config] of Object.entries(BINARIES)) {
-    assert.match(config.archiveName, /-no-tts\.tar\.bz2$/, platformArch);
+    if (config.sourceBuild) {
+      // Built from source where no TTS-free archive is published: TTS must be off.
+      assert.ok(
+        config.sourceBuild.cmakeArgs.includes("-DSHERPA_ONNX_ENABLE_TTS=OFF"),
+        platformArch
+      );
+      assert.match(config.archiveName, /-no-tts$/, platformArch);
+    } else {
+      assert.match(config.archiveName, /-no-tts\.tar\.bz2$/, platformArch);
+    }
   }
 });
 
